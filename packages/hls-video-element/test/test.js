@@ -125,6 +125,10 @@ test('keeps the renditions across an hls.js pathway switch', async function (t) 
     [...video.videoRenditions].every((rendition, i) => rendition.id === `${i}`),
     'rendition ids match the level indexes'
   );
+  t.ok(
+    [...video.videoRenditions].every((rendition, i) => rendition.src === otherPathway[i].url[0]),
+    'renditions point at the new pathway URLs'
+  );
 });
 
 test('mirrors the current audio group and selects across it', async function (t) {

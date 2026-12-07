@@ -272,6 +272,10 @@ const HlsVideoMixin = (superclass) => {
           const videoTrack = currentVideoTrack;
           if (!videoTrack) return;
 
+          const levelKeys = data.levels.map((level) =>
+            getRenditionKey(level.width, level.height, level.videoCodec, level.bitrate)
+          );
+
           // A queue per key, so levels that share every attribute each claim a rendition of their own.
           const renditionsByKey = new Map();
           for (const rendition of this.videoRenditions) {
@@ -279,13 +283,26 @@ const HlsVideoMixin = (superclass) => {
             renditionsByKey.set(key, [...(renditionsByKey.get(key) ?? []), rendition]);
           }
 
+          // When hls.js dropped some of several levels that share a key, the
+          // attributes can't tell which ones survived. Keep the selected rendition
+          // so a manual pick isn't lost while an identical encode is still playable.
+          for (const [key, queue] of renditionsByKey) {
+            const incoming = levelKeys.filter((levelKey) => levelKey === key).length;
+            const selectedIndex = queue.findIndex((rendition) => rendition.selected);
+            if (incoming < queue.length && selectedIndex > 0) {
+              queue.unshift(...queue.splice(selectedIndex, 1));
+            }
+          }
+
           const current = new Set();
           for (const [index, level] of data.levels.entries()) {
-            const key = getRenditionKey(level.width, level.height, level.videoCodec, level.bitrate);
+            const reused = renditionsByKey.get(levelKeys[index])?.shift();
             const rendition =
-              renditionsByKey.get(key)?.shift() ??
+              reused ??
               videoTrack.addRendition(level.url[0], level.width, level.height, level.videoCodec, level.bitrate);
 
+            // A pathway switch replaces the level's URL.
+            if (reused) rendition.src = level.url[0];
             rendition.id = `${index}`;
             current.add(rendition);
           }
