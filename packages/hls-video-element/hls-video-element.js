@@ -2,6 +2,15 @@ import { CustomVideoElement } from 'custom-media-element';
 import { MediaTracksMixin } from 'media-tracks';
 import Hls from 'hls.js/dist/hls.mjs';
 
+// hls.js hands out new level objects whenever its level set changes, and a
+// content-steering pathway switch (e.g. failing over between the redundant
+// copies of a multi-CDN manifest) replaces every URL. A level is therefore
+// matched to its rendition by the encoding attributes both of them carry.
+const getRenditionKey = (width, height, codec, bitrate) => `${width}x${height}|${codec}|${bitrate}`;
+
+// hls.js doesn't return a `kind` property for audio tracks yet.
+const getAudioTrackKind = (audioTrack) => (audioTrack.default ? 'main' : 'alternative');
+
 const HlsVideoMixin = (superclass) => {
   return class HlsVideo extends superclass {
     static shadowRootOptions = { ...superclass.shadowRootOptions };
@@ -146,10 +155,7 @@ const HlsVideoMixin = (superclass) => {
 
         // Set up tracks & renditions
 
-        // Create a map to save the unique id's we create for each level and rendition.
-        // hls.js uses the levels array index primarily but we'll use the id to have a
-        // 1 to 1 relation from rendition to level.
-        const levelIdMap = new WeakMap();
+        let currentVideoTrack = null;
 
         this.api.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
           // If the video is set to autoplay, start playback.
@@ -168,6 +174,8 @@ const HlsVideoMixin = (superclass) => {
             videoTrack.selected = true;
           }
 
+          currentVideoTrack = videoTrack;
+
           for (const [id, level] of data.levels.entries()) {
             const videoRendition = videoTrack.addRendition(
               level.url[0],
@@ -177,44 +185,154 @@ const HlsVideoMixin = (superclass) => {
               level.bitrate
             );
 
-            // The returned levels all have an id of `0`, save the id in a WeakMap.
-            levelIdMap.set(level, `${id}`);
+            // The rendition id is the hls.js level index. LEVELS_UPDATED keeps it in step.
             videoRendition.id = `${id}`;
           }
+        });
 
-          for (let [id, a] of data.audioTracks.entries()) {
-            // hls.js doesn't return a `kind` property for audio tracks yet.
-            const kind = a.default ? 'main' : 'alternative';
-            const audioTrack = this.addAudioTrack(kind, a.name, a.lang);
-            audioTrack.id = `${id}`;
+        // Audio tracks mirror the current audio group (`hls.audioTracks`), not
+        // every group in the manifest: hls.js numbers track ids per group, so only
+        // the current group's ids can be selected.
+        //
+        // hls.js re-emits this whenever the active audio group changes: an ABR
+        // switch between renditions with different AUDIO groups, or a pathway (CDN)
+        // switch on a redundant-streams manifest, where every copy has its own
+        // groups. Skip the rebuild when the set is unchanged so the list (and its
+        // selection) survives.
+        this.api.on(Hls.Events.AUDIO_TRACKS_UPDATED, (event, data) => {
+          if (audioTracksMatch(data.audioTracks)) return;
 
-            if (a.default) {
-              audioTrack.enabled = true;
-            }
+          removeAudioTracks();
+
+          for (const a of data.audioTracks) {
+            const audioTrack = this.addAudioTrack(getAudioTrackKind(a), a.name, a.lang);
+            audioTrack.id = `${a.id}`;
           }
         });
+
+        // `enabled` follows the engine's switch events rather than being seeded
+        // from `.default`: hls.js already carries a selection across audio groups
+        // and re-announces it here.
+        const onAudioTrackSwitch = (event, data) => {
+          const selectedId = `${data.id}`;
+          for (const audioTrack of this.audioTracks) {
+            audioTrack.enabled = audioTrack.id === selectedId;
+          }
+        };
+
+        this.api.on(Hls.Events.AUDIO_TRACK_SWITCHING, onAudioTrackSwitch);
+        this.api.on(Hls.Events.AUDIO_TRACK_SWITCHED, onAudioTrackSwitch);
+
+        // Compare the identifying attributes rather than relying on object
+        // identity or ids alone.
+        const audioTracksMatch = (hlsAudioTracks) => {
+          const currentTracks = [...this.audioTracks];
+          if (currentTracks.length !== hlsAudioTracks.length) return false;
+
+          return hlsAudioTracks.every((a, index) => {
+            const audioTrack = currentTracks[index];
+            return (
+              audioTrack?.id === `${a.id}` &&
+              audioTrack.kind === getAudioTrackKind(a) &&
+              audioTrack.label === (a.name ?? '') &&
+              audioTrack.language === (a.lang ?? '')
+            );
+          });
+        };
 
         this.audioTracks.addEventListener('change', () => {
+          // `enabled` is not exclusive like video `selected`, so prefer a newly
+          // enabled track over the one that is already playing.
+          const enabledTracks = [...this.audioTracks].filter((t) => t.enabled);
+          const selectedTrack = enabledTracks.find((t) => Number(t.id) !== this.api.audioTrack) ?? enabledTracks[0];
+          if (!selectedTrack?.id) return;
+
           // Cast to number, hls.js uses numeric id's.
-          const audioTrackId = +[...this.audioTracks].find((t) => t.enabled)?.id;
+          const audioTrackId = Number(selectedTrack.id);
           const availableIds = this.api.audioTracks.map((t) => t.id);
-          if (audioTrackId != this.api.audioTrack && availableIds.includes(audioTrackId)) {
+          if (audioTrackId !== this.api.audioTrack && availableIds.includes(audioTrackId)) {
             this.api.audioTrack = audioTrackId;
+          }
+
+          // Disable the rest so future change events resolve unambiguously.
+          for (const track of enabledTracks) {
+            if (track !== selectedTrack) track.enabled = false;
           }
         });
 
-        // Fired when a level is removed after calling `removeLevel()`
+        // Fired when hls.js removes a level (`removeLevel()`, e.g. after a codec or
+        // key error) and when it switches pathway (content steering, or failover
+        // between the redundant copies of a multi-CDN manifest). Either way the
+        // incoming levels are new objects and hls.js has renumbered them, so the
+        // renditions are reconciled against them: matching encodes reuse their
+        // rendition (keeping its selection), ids are renumbered to the current
+        // level indexes, renditions for dropped levels are removed and new levels
+        // get new renditions.
         this.api.on(Hls.Events.LEVELS_UPDATED, (event, data) => {
-          const videoTrack = this.videoTracks[this.videoTracks.selectedIndex ?? 0];
+          const videoTrack = currentVideoTrack;
           if (!videoTrack) return;
 
-          const levelIds = data.levels.map((l) => levelIdMap.get(l));
+          const levelKeys = data.levels.map((level) =>
+            getRenditionKey(level.width, level.height, level.videoCodec, level.bitrate)
+          );
 
+          // A queue per key, so levels that share every attribute each claim a rendition of their own.
+          const renditionsByKey = new Map();
           for (const rendition of this.videoRenditions) {
-            if (rendition.id && !levelIds.includes(rendition.id)) {
-              videoTrack.removeRendition(rendition);
-            }
+            const key = getRenditionKey(rendition.width, rendition.height, rendition.codec, rendition.bitrate);
+            renditionsByKey.set(key, [...(renditionsByKey.get(key) ?? []), rendition]);
           }
+
+          // Levels that share every attribute are told apart by hls.js's own
+          // manual level, which it keeps pointing at the picked level (renumbered
+          // after a removal, -1 if the picked level was dropped). The selected
+          // rendition is reserved for that level so a manual pick stays on the
+          // same level.
+          const manualLevel = this.api.manualLevel;
+          const selectedRendition = [...this.videoRenditions].find((rendition) => rendition.selected);
+          const reserved =
+            selectedRendition &&
+            manualLevel >= 0 &&
+            levelKeys[manualLevel] ===
+              getRenditionKey(
+                selectedRendition.width,
+                selectedRendition.height,
+                selectedRendition.codec,
+                selectedRendition.bitrate
+              )
+              ? selectedRendition
+              : undefined;
+          if (reserved) {
+            const queue = renditionsByKey.get(levelKeys[manualLevel]);
+            queue.splice(queue.indexOf(reserved), 1);
+          }
+          // hls.js is back in auto (it dropped the picked level), so the pick is
+          // cleared rather than letting an identical surviving level inherit it.
+          if (selectedRendition && manualLevel < 0) selectedRendition.selected = false;
+
+          const current = new Set();
+          for (const [index, level] of data.levels.entries()) {
+            const reused =
+              index === manualLevel && reserved ? reserved : renditionsByKey.get(levelKeys[index])?.shift();
+            const rendition =
+              reused ??
+              videoTrack.addRendition(level.url[0], level.width, level.height, level.videoCodec, level.bitrate);
+
+            // A pathway switch replaces the level's URL.
+            if (reused) rendition.src = level.url[0];
+            rendition.id = `${index}`;
+            current.add(rendition);
+          }
+
+          // Snapshot first: removeRendition mutates the collection being walked.
+          for (const rendition of [...this.videoRenditions]) {
+            if (!current.has(rendition)) videoTrack.removeRendition(rendition);
+          }
+
+          // hls.js rewrites its own manual level when it drops one, so re-assert
+          // the selection against the new numbering. Removing the picked rendition
+          // fires no `change`, and this is what returns the engine to auto.
+          switchRendition();
         });
 
         let lastFailedLevel = null;
@@ -229,35 +347,53 @@ const HlsVideoMixin = (superclass) => {
           const newLevel = data.level;
 
           if (lastFailedLevel !== null && newLevel < lastFailedLevel) {
-            console.warn(
-              `⚠️ hls.js downgraded quality from level ${lastFailedLevel} to ${newLevel} due to fragment load failure.`
-            );
-            this.videoRenditions.selectedIndex = newLevel;
+            const failedLevel = lastFailedLevel;
             lastFailedLevel = null;
+
+            // Only a manual pick needs to follow the downgrade so the menu shows
+            // what is playing. In auto mode nothing is selected, and selecting a
+            // rendition here would lock hls.js to the lower level.
+            if (this.videoRenditions.selectedIndex === -1) return;
+
+            console.warn(
+              `⚠️ hls.js downgraded quality from level ${failedLevel} to ${newLevel} due to fragment load failure.`
+            );
+            const index = [...this.videoRenditions].findIndex((r) => r.id === `${newLevel}`);
+            if (index !== -1) this.videoRenditions.selectedIndex = index;
           }
         });
 
         // hls.js doesn't support enabling multiple renditions.
         //
-        // 1. if all renditions are enabled it's auto selection.
-        // 2. if 1 of the renditions is disabled we assume a selection was made
-        //    and lock it to the first rendition that is enabled.
-        const switchRendition = (event) => {
-          const level = event.target.selectedIndex;
-          if (level != this.api.nextLevel) {
+        // 1. if no rendition is selected it's auto selection.
+        // 2. if 1 of the renditions is selected, lock hls.js to its level.
+        const switchRendition = () => {
+          // The id carries the hls.js level index, which only coincides with the
+          // list position while the two are in step.
+          const selected = this.videoRenditions[this.videoRenditions.selectedIndex];
+          const level = selected?.id ? Number(selected.id) : this.videoRenditions.selectedIndex;
+
+          // The `nextLevel` getter reports the next buffered fragment's level, not
+          // the requested one, so compare against `manualLevel` (-1 in auto mode).
+          if (level !== this.api.manualLevel) {
             this.api.nextLevel = level;
           }
         };
 
         this.videoRenditions?.addEventListener('change', switchRendition);
 
+        const removeAudioTracks = () => {
+          for (const audioTrack of this.audioTracks) {
+            this.removeAudioTrack(audioTrack);
+          }
+        };
+
         const removeAllMediaTracks = () => {
           for (const videoTrack of this.videoTracks) {
             this.removeVideoTrack(videoTrack);
           }
-          for (const audioTrack of this.audioTracks) {
-            this.removeAudioTrack(audioTrack);
-          }
+          currentVideoTrack = null;
+          removeAudioTracks();
         };
 
         this.api.once(Hls.Events.DESTROYING, removeAllMediaTracks);
