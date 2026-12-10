@@ -162,7 +162,9 @@ export async function isHls(url) {
   if (url.startsWith('blob:')) return false;
 
   try {
-    const response = await fetch(url, {method: 'HEAD'});
+    // For a large MP4, Chrome's cache lock would make this HEAD request wait for the
+    // whole GET to finish (if already loading locally); 'no-store' prevents this.
+    const response = await fetch(url, { method: 'HEAD', cache: 'no-store' });
     const contentType = response.headers.get('Content-Type');
 
     return isHlsContentType(contentType);
