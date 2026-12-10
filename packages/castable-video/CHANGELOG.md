@@ -5,6 +5,14 @@
 [1]: https://www.npmjs.com/package/castable-video?activeTab=versions
 
 
+## [1.1.18](https://github.com/muxinc/media-elements/compare/castable-video@1.1.17...castable-video@1.1.18) (2026-12-10)
+
+
+### Bug Fixes
+
+* **castable-video:** skip HTTP cache on HLS HEAD check ([#274](https://github.com/muxinc/media-elements/issues/274)) ([ac6cb0f](https://github.com/muxinc/media-elements/commit/ac6cb0f835e1dab77e4e50a66d3eb9ae9f0d841b))
+* **castable-video:** use castContentType to check for HLS ([#271](https://github.com/muxinc/media-elements/issues/271)) ([5143a5b](https://github.com/muxinc/media-elements/commit/5143a5baa869f878da4e23057c31655c27293b3b))
+
 ## [1.1.17](https://github.com/muxinc/media-elements/compare/castable-video@1.1.16...castable-video@1.1.17) (2026-10-19)
 
 
