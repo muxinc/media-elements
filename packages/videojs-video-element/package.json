@@ -46,7 +46,7 @@
   },
   "scripts": {
     "lint": "eslint *.js",
-    "test": "wet run",
+    "test": "wet test",
     "serve": "wet serve",
     "build:react": "build-react-wrapper",
     "build": "run-s build:*"

@@ -2,7 +2,7 @@ import { test } from 'zora';
 
 function createVideoElement() {
   return fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE"
     muted
   ></youtube-video>`);
 }
@@ -92,7 +92,7 @@ test('duration', async function (t) {
     await promisify(video.addEventListener.bind(video))('durationchange');
   }
 
-  t.equal(Math.round(video.duration), 254, `is 254s long`);
+  t.equal(Math.round(video.duration), 1344, `is 1344s long`);
 });
 
 test('load promise', async function (t) {
@@ -101,7 +101,7 @@ test('load promise', async function (t) {
 
   const loadComplete = video.loadComplete;
 
-  video.src = 'https://www.youtube.com/watch?v=C7dPqrmDWxs';
+  video.src = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';
   await video.loadComplete;
 
   t.ok(
@@ -113,7 +113,7 @@ test('load promise', async function (t) {
     await promisify(video.addEventListener.bind(video))('durationchange');
   }
 
-  t.equal(Math.round(video.duration), 235, `is 235s long`);
+  t.equal(Math.round(video.duration), 635, `is 635s long`);
 });
 
 test('play promise', async function (t) {
@@ -147,7 +147,7 @@ test('playlist', async function (t) {
 
 test('t parameter - basic seconds', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc&t=171"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE&t=171"
     muted
   ></youtube-video>`);
   
@@ -162,7 +162,7 @@ test('t parameter - basic seconds', async function (t) {
 
 test('t parameter - youtu.be format', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://youtu.be/H3KSKS3TTbc?t=171"
+    src="https://youtu.be/M7lc1UVf-VE?t=171"
     muted
   ></youtube-video>`);
   
@@ -177,7 +177,7 @@ test('t parameter - youtu.be format', async function (t) {
 
 test('t parameter - with seconds suffix', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc&t=171s"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE&t=171s"
     muted
   ></youtube-video>`);
   
@@ -192,7 +192,7 @@ test('t parameter - with seconds suffix', async function (t) {
 
 test('t parameter - minutes and seconds', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc&t=2m51s"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE&t=2m51s"
     muted
   ></youtube-video>`);
   
@@ -207,7 +207,7 @@ test('t parameter - minutes and seconds', async function (t) {
 
 test('t parameter - minutes only', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc&t=3m"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE&t=3m"
     muted
   ></youtube-video>`);
   
@@ -222,7 +222,7 @@ test('t parameter - minutes only', async function (t) {
 
 test('t parameter - no t parameter', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE"
     muted
   ></youtube-video>`);
   
@@ -237,7 +237,7 @@ test('t parameter - no t parameter', async function (t) {
 
 test('t parameter - case insensitive', async function (t) {
   const video = await fixture(`<youtube-video
-    src="https://www.youtube.com/watch?v=H3KSKS3TTbc&T=171"
+    src="https://www.youtube.com/watch?v=M7lc1UVf-VE&T=171"
     muted
   ></youtube-video>`);
   
