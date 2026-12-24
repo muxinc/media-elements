@@ -28,6 +28,26 @@ test('loop', async function (t) {
   t.ok(audio.loop, 'loop is true');
 });
 
+test('src with a language prefix or an embed path loads the same iframe', async function (t) {
+  const SpotifyAudio = globalThis.customElements.get('spotify-audio');
+  const getIframeSrc = (src) => {
+    const template = document.createElement('template');
+    template.innerHTML = SpotifyAudio.getTemplateHTML({ src });
+    return template.content.querySelector('iframe').getAttribute('src');
+  };
+
+  const expected = 'https://open.spotify.com/embed/track/1w6xZrdQzIEVxLBf4vkEoB?';
+  t.equal(getIframeSrc('https://open.spotify.com/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'plain link');
+  t.equal(getIframeSrc('https://open.spotify.com/intl-de/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'intl-de link');
+  t.equal(getIframeSrc('https://open.spotify.com/intl-pt-BR/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'intl-pt-BR link');
+  t.equal(getIframeSrc('https://open.spotify.com/embed/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'embed link');
+  t.equal(
+    getIframeSrc('https://open.spotify.com/embed/track/1w6xZrdQzIEVxLBf4vkEoB?utm_source=generator'),
+    expected,
+    'embed link with query'
+  );
+});
+
 // test('duration', async function (t) {
 //   const audio = await createAudioElement();
 //   await audio.loadComplete;
