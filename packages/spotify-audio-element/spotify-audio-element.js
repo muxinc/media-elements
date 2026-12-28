@@ -2,7 +2,7 @@
 
 const EMBED_BASE = 'https://open.spotify.com';
 // Allows an optional language prefix (intl-de, intl-pt-BR) and an embed path.
-const MATCH_SRC = /open\.spotify\.com\/(?:intl-[\w-]+\/)?(?:embed\/)?(\w+)\/(\w+)/i;
+const MATCH_SRC = /open\.spotify\.com\/(?:intl-[\w-]+\/)?(?:embed(?:-podcast)?\/)?(\w+)\/(\w+)/i;
 // todo: remove loading script and directly communicate with iframe
 const API_URL = 'https://open.spotify.com/embed-podcast/iframe-api/v1';
 const API_GLOBAL = 'SpotifyIframeApi';

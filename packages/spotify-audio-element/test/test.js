@@ -36,15 +36,20 @@ test('src with a language prefix or an embed path loads the same iframe', async 
     return template.content.querySelector('iframe').getAttribute('src');
   };
 
-  const expected = 'https://open.spotify.com/embed/track/1w6xZrdQzIEVxLBf4vkEoB?';
-  t.equal(getIframeSrc('https://open.spotify.com/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'plain link');
-  t.equal(getIframeSrc('https://open.spotify.com/intl-de/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'intl-de link');
-  t.equal(getIframeSrc('https://open.spotify.com/intl-pt-BR/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'intl-pt-BR link');
-  t.equal(getIframeSrc('https://open.spotify.com/embed/track/1w6xZrdQzIEVxLBf4vkEoB'), expected, 'embed link');
+  const expected = 'https://open.spotify.com/embed/track/6HSXNV0b4M4cLJ7ljgVVeh?';
+  t.equal(getIframeSrc('https://open.spotify.com/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'plain link');
+  t.equal(getIframeSrc('https://open.spotify.com/intl-de/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'intl-de link');
+  t.equal(getIframeSrc('https://open.spotify.com/intl-pt-BR/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'intl-pt-BR link');
+  t.equal(getIframeSrc('https://open.spotify.com/embed/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'embed link');
   t.equal(
-    getIframeSrc('https://open.spotify.com/embed/track/1w6xZrdQzIEVxLBf4vkEoB?utm_source=generator'),
+    getIframeSrc('https://open.spotify.com/embed/track/6HSXNV0b4M4cLJ7ljgVVeh?utm_source=generator'),
     expected,
     'embed link with query'
+  );
+  t.equal(
+    getIframeSrc('https://open.spotify.com/embed-podcast/episode/7makk4oTQel546B0PZlDM5'),
+    'https://open.spotify.com/embed/episode/7makk4oTQel546B0PZlDM5?',
+    'older podcast embed link'
   );
 });
 
