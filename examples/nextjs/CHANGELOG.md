@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.7](https://github.com/muxinc/media-elements/compare/nextjs@2.1.6...nextjs@2.1.7) (2026-12-30)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * spotify-audio-element bumped from ^1.0.5 to ^1.0.6
+
 ## [2.1.6](https://github.com/muxinc/media-elements/compare/nextjs@2.1.5...nextjs@2.1.6) (2026-11-09)
 
 
