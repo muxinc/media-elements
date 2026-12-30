@@ -46,6 +46,7 @@
   },
   "scripts": {
     "lint": "eslint *.js",
+    "test": "wet test",
     "serve": "wet serve --cors --livereload",
     "build:react": "build-react-wrapper",
     "build:esm": "esbuild --bundle --format=esm --outfile=dist/shaka-video-element.js shaka-video-element.js",
