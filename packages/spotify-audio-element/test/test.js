@@ -28,6 +28,31 @@ test('loop', async function (t) {
   t.ok(audio.loop, 'loop is true');
 });
 
+test('src with a language prefix or an embed path loads the same iframe', async function (t) {
+  const SpotifyAudio = globalThis.customElements.get('spotify-audio');
+  const getIframeSrc = (src) => {
+    const template = document.createElement('template');
+    template.innerHTML = SpotifyAudio.getTemplateHTML({ src });
+    return template.content.querySelector('iframe').getAttribute('src');
+  };
+
+  const expected = 'https://open.spotify.com/embed/track/6HSXNV0b4M4cLJ7ljgVVeh?';
+  t.equal(getIframeSrc('https://open.spotify.com/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'plain link');
+  t.equal(getIframeSrc('https://open.spotify.com/intl-de/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'intl-de link');
+  t.equal(getIframeSrc('https://open.spotify.com/intl-pt-BR/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'intl-pt-BR link');
+  t.equal(getIframeSrc('https://open.spotify.com/embed/track/6HSXNV0b4M4cLJ7ljgVVeh'), expected, 'embed link');
+  t.equal(
+    getIframeSrc('https://open.spotify.com/embed/track/6HSXNV0b4M4cLJ7ljgVVeh?utm_source=generator'),
+    expected,
+    'embed link with query'
+  );
+  t.equal(
+    getIframeSrc('https://open.spotify.com/embed-podcast/episode/7makk4oTQel546B0PZlDM5'),
+    'https://open.spotify.com/embed/episode/7makk4oTQel546B0PZlDM5?',
+    'older podcast embed link'
+  );
+});
+
 // test('duration', async function (t) {
 //   const audio = await createAudioElement();
 //   await audio.loadComplete;
