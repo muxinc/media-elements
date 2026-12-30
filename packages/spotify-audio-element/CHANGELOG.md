@@ -5,6 +5,13 @@
 [1]: https://www.npmjs.com/package/spotify-audio-element?activeTab=versions
 
 
+## [1.0.6](https://github.com/muxinc/media-elements/compare/spotify-audio-element@1.0.5...spotify-audio-element@1.0.6) (2026-12-30)
+
+
+### Bug Fixes
+
+* **spotify-audio-element:** support intl- prefixed and embed src links ([#276](https://github.com/muxinc/media-elements/issues/276)) ([405e854](https://github.com/muxinc/media-elements/commit/405e854d9015d631c79f050868134dd0dcdd566c))
+
 ## [1.0.5](https://github.com/muxinc/media-elements/compare/spotify-audio-element@1.0.4...spotify-audio-element@1.0.5) (2026-10-19)
 
 
