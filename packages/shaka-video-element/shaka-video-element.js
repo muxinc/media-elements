@@ -13,10 +13,10 @@ function onError(error) {
   console.error('Error code', error.code, 'object', error);
 }
 
-// Shaka returns one variant per audio+video combination, variants with the
-// same video belong to the same rendition.
+// Variants with the same video belong to the same rendition. Bitrates are no
+// use here, Shaka can raise them when a later period is added.
 function getRenditionId(variant) {
-  return `${variant.width}x${variant.height}@${variant.videoBandwidth ?? variant.bandwidth}`;
+  return `${variant.videoId ?? variant.id}`;
 }
 
 class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
@@ -88,12 +88,14 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
       videoTrack.selected = true;
     }
 
+    // Deduplicate variants by video properties since Shaka returns one
+    // entry per audio+video combination.
     const seen = new Set();
     for (const variant of variantTracks) {
       if (!variant.width && !variant.height) continue;
-      const id = getRenditionId(variant);
-      if (seen.has(id)) continue;
-      seen.add(id);
+      const key = `${variant.width}x${variant.height}@${variant.videoBandwidth ?? variant.bandwidth}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
 
       const rendition = videoTrack.addRendition(
         variant.originalVideoId ?? `${variant.id}`,
@@ -102,7 +104,7 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
         variant.videoCodec,
         variant.videoBandwidth ?? variant.bandwidth
       );
-      rendition.id = id;
+      rendition.id = getRenditionId(variant);
       rendition.label = `${variant.height}p`;
     }
 
@@ -135,7 +137,7 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
         // Keep the current audio. If this quality comes with other audio
         // streams (e.g. an HLS audio group) take the same language there.
         const variantTrack =
-          matchActive('audioId') ?? matchActive('language', 'label') ?? matchActive('language') ?? sameVideo[0];
+          matchActive('audioId', 'language') ?? matchActive('language', 'label') ?? matchActive('language') ?? sameVideo[0];
         if (variantTrack) {
           this.api.configure({ abr: { enabled: false } });
           this.api.selectVariantTrack(variantTrack, true);

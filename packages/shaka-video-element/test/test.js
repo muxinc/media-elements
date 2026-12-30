@@ -45,6 +45,18 @@ test('renditions follow the variants Shaka can still play', async function (t) {
   t.equal(playing(video), '720 en', 'plays the picked quality');
 });
 
+test('renditions survive a bitrate change', async function (t) {
+  const video = await createVideoElement();
+
+  // Like a live stream whose next period has higher bitrates.
+  const getVariantTracks = video.api.getVariantTracks.bind(video.api);
+  video.api.getVariantTracks = () =>
+    getVariantTracks().map((variant) => ({ ...variant, bandwidth: variant.bandwidth * 2, videoBandwidth: variant.videoBandwidth * 2 }));
+  video.api.configure('restrictions.minHeight', 360);
+  await delay(100);
+  t.deepEqual([...video.videoRenditions].map((r) => r.height), [360, 720], 'only removes the restricted quality');
+});
+
 function playing(video) {
   const { height, language } = video.api.getVariantTracks().find((variant) => variant.active);
   return `${height} ${language}`;
