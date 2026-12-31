@@ -1,0 +1,19 @@
+<!doctype html>
+
+<script type="importmap">
+  {
+    "imports": {
+      "zora": "https://cdn.jsdelivr.net/npm/zora@6.0.0/dist/index.js",
+      "custom-media-element": "https://cdn.jsdelivr.net/npm/custom-media-element@1.4/+esm",
+      "media-tracks": "https://cdn.jsdelivr.net/npm/media-tracks@0.3/+esm",
+      "shaka-player": "https://cdn.jsdelivr.net/npm/shaka-player@4.15/+esm"
+    }
+  }
+</script>
+
+<script>
+  ZORA_TIMEOUT = 10000;
+</script>
+
+<script type="module" src="../shaka-video-element.js"></script>
+<script type="module" src="./test.js"></script>

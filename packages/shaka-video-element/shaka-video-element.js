@@ -13,6 +13,12 @@ function onError(error) {
   console.error('Error code', error.code, 'object', error);
 }
 
+// Variants with the same video belong to the same rendition. Bitrates are no
+// use here, Shaka can raise them when a later period is added.
+function getRenditionId(variant) {
+  return `${variant.videoId ?? variant.originalVideoId ?? variant.id}`;
+}
+
 class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
   static shadowRootOptions = { ...CustomVideoElement.shadowRootOptions };
 
@@ -85,7 +91,7 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
     // Deduplicate variants by video properties since Shaka returns one
     // entry per audio+video combination.
     const seen = new Set();
-    for (const [index, variant] of variantTracks.entries()) {
+    for (const variant of variantTracks) {
       if (!variant.width && !variant.height) continue;
       const key = `${variant.width}x${variant.height}@${variant.videoBandwidth ?? variant.bandwidth}`;
       if (seen.has(key)) continue;
@@ -98,7 +104,7 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
         variant.videoCodec,
         variant.videoBandwidth ?? variant.bandwidth
       );
-      rendition.id = `${index}`;
+      rendition.id = getRenditionId(variant);
       rendition.label = `${variant.height}p`;
     }
 
@@ -119,11 +125,19 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
     this.#hasTracksInit = true;
 
     const switchRendition = () => {
-      const selectedIndex = this.videoRenditions.selectedIndex;
+      const rendition = this.videoRenditions[this.videoRenditions.selectedIndex];
 
-      if (selectedIndex >= 0) {
+      if (rendition) {
         const variantTracks = this.api.getVariantTracks();
-        const variantTrack = variantTracks[selectedIndex];
+        const active = variantTracks.find((variant) => variant.active);
+        const sameVideo = variantTracks.filter((variant) => getRenditionId(variant) === rendition.id);
+        const matchActive = (...keys) =>
+          sameVideo.find((variant) => keys.every((key) => variant[key] === active?.[key]));
+
+        // Keep the current audio. If this quality comes with other audio
+        // streams (e.g. an HLS audio group) take the same language there.
+        const variantTrack =
+          matchActive('audioId', 'language') ?? matchActive('language', 'label') ?? matchActive('language') ?? sameVideo[0];
         if (variantTrack) {
           this.api.configure({ abr: { enabled: false } });
           this.api.selectVariantTrack(variantTrack, true);
@@ -150,8 +164,7 @@ class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
       const videoTrack = this.videoTracks[this.videoTracks.selectedIndex ?? 0];
       if (!videoTrack) return;
 
-      const variantTracks = this.api.getVariantTracks();
-      const variantIds = variantTracks.map((_, i) => `${i}`);
+      const variantIds = this.api.getVariantTracks().map(getRenditionId);
 
       for (const rendition of this.videoRenditions) {
         if (rendition.id && !variantIds.includes(rendition.id)) {
