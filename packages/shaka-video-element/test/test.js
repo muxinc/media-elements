@@ -57,13 +57,32 @@ test('renditions survive a bitrate change', async function (t) {
   t.deepEqual([...video.videoRenditions].map((r) => r.height), [360, 720], 'only removes the restricted quality');
 });
 
+test('keeps the language when the browser plays the stream itself', async function (t) {
+  // Like Safari with src=, where Shaka leaves out videoId and audioId.
+  const video = await createVideoElement((variant) => ({
+    ...variant,
+    videoId: null,
+    audioId: null,
+    originalVideoId: `${variant.height}`,
+  }));
+
+  video.api.selectAudioLanguage('fr');
+  await delay(0);
+
+  for (const [index, height] of [180, 360, 720].entries()) {
+    video.videoRenditions.selectedIndex = index;
+    await delay(0);
+    t.equal(playing(video), `${height} fr`, `keeps the language after picking ${height}p`);
+  }
+});
+
 function playing(video) {
   const { height, language } = video.api.getVariantTracks().find((variant) => variant.active);
   return `${height} ${language}`;
 }
 
 // HLS stream with 3 qualities and 3 languages, so Shaka has 9 variants.
-async function createVideoElement() {
+async function createVideoElement(mapVariant) {
   const playlist = (...lines) =>
     `data:application/x-mpegurl,${encodeURIComponent(['#EXTM3U', ...lines].join('\n'))}`;
 
@@ -71,6 +90,10 @@ async function createVideoElement() {
     playlist(`## ${name}`, '#EXT-X-TARGETDURATION:1', '#EXTINF:1,', segment, '#EXT-X-ENDLIST');
 
   const video = document.createElement('shaka-video');
+  if (mapVariant) {
+    const getVariantTracks = video.api.getVariantTracks.bind(video.api);
+    video.api.getVariantTracks = () => getVariantTracks().map(mapVariant);
+  }
   video.src = playlist(
     ...['en', 'de', 'fr'].map(
       (lang) =>

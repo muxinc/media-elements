@@ -16,7 +16,7 @@ function onError(error) {
 // Variants with the same video belong to the same rendition. Bitrates are no
 // use here, Shaka can raise them when a later period is added.
 function getRenditionId(variant) {
-  return `${variant.videoId ?? variant.id}`;
+  return `${variant.videoId ?? variant.originalVideoId ?? variant.id}`;
 }
 
 class ShakaVideoElement extends MediaTracksMixin(CustomVideoElement) {
